@@ -1,0 +1,9 @@
+{
+  "name": "DEU Places",
+  "short_name": "DEU Places",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": []
+}

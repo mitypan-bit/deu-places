@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DEU Places</title>
+
+<link rel="manifest" href="manifest.json">
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<style>
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+}
+#map {
+    height: 70vh;
+}
+#inputBox {
+    padding: 15px;
+    text-align: center;
+}
+input {
+    width: 80%;
+    padding: 10px;
+    font-size: 18px;
+}
+</style>
+</head>
+<body>
+
+<div id="map"></div>
+
+<div id="inputBox">
+    <input id="cityInput" placeholder="Type a place in Germany (e.g. Beilstein)">
+</div>
+
+<div id="savedList" style="padding:15px;"></div>
+
+<script>
+// Register service worker
+if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("service-worker.js");
+}
+
+// --- Create real map centered on Germany ---
+const map = L.map('map').setView([51.2, 10.5], 6);
+
+// Real OpenStreetMap tiles
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 18,
+    attribution: '© OpenStreetMap'
+}).addTo(map);
+
+// Marker layer
+const markers = L.layerGroup().addTo(map);
+
+// --- Load saved cities ---
+let savedCities = JSON.parse(localStorage.getItem("savedCities") || "[]");
+
+// --- Draw saved markers ---
+function redrawMarkers() {
+    markers.clearLayers();
+    savedCities.forEach(item => {
+        L.circleMarker([item.lat, item.lon], {
+            radius: 8,
+            color: "red",
+            fillColor: "red",
+            fillOpacity: 1
+        }).addTo(markers)
+          .bindTooltip(item.name, {permanent: true, direction: "right"});
+    });
+}
+
+// --- Render list of saved places ---
+function renderList() {
+    const list = document.getElementById("savedList");
+    list.innerHTML = "";
+
+    savedCities.forEach((item, index) => {
+        const div = document.createElement("div");
+        div.style.margin = "5px 0";
+        div.style.fontSize = "18px";
+
+        div.innerHTML = `
+            ${item.name}
+            <button data-index="${index}" style="
+                margin-left:10px;
+                padding:3px 8px;
+                font-size:14px;
+            ">❌</button>
+        `;
+
+        list.appendChild(div);
+    });
+
+    // Add delete handlers
+    document.querySelectorAll("#savedList button").forEach(btn => {
+        btn.onclick = () => {
+            const i = btn.getAttribute("data-index");
+            savedCities.splice(i, 1);
+            localStorage.setItem("savedCities", JSON.stringify(savedCities));
+            redrawMarkers();
+            renderList();
+        };
+    });
+}
+
+// --- Initial draw ---
+redrawMarkers();
+renderList();
+
+// --- Handle typed input ---
+document.getElementById("cityInput").addEventListener("change", () => {
+    const query = document.getElementById("cityInput").value.trim();
+    if (!query) return;
+
+    const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=de&q=${encodeURIComponent(query)}`;
+
+    fetch(url)
+        .then(response => response.json())
+        .then(data => {
+            if (data.length === 0) {
+                alert("Place not found in Germany.");
+                return;
+            }
+
+            const lat = parseFloat(data[0].lat);
+            const lon = parseFloat(data[0].lon);
+
+            // Save
+            savedCities.push({ name: query, lat: lat, lon: lon });
+            localStorage.setItem("savedCities", JSON.stringify(savedCities));
+
+            // Redraw
+            redrawMarkers();
+            renderList();
+
+            // Zoom
+            map.setView([lat, lon], 10);
+        });
+});
+</script>
+
+</body>
+</html>
